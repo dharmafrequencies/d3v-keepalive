@@ -1,0 +1,94 @@
+# d3v-keepalive
+
+Keeps **ADAM Audio D3V** desktop monitors awake for a configurable time
+(default **2 hours**) after the last playback on macOS, then lets them go to
+standby as usual.
+
+> Not affiliated with or endorsed by ADAM Audio. "ADAM Audio" and "D3V" are
+> used only to describe what this tool works with.
+
+## Why
+
+Since firmware 1.7 the D3V switch to standby after about **5 minutes** without
+an input signal. The only alternative the firmware offers is turning
+auto-standby off completely. There is no setting in between – annoying if you
+pause for a few minutes and the monitors are off again.
+
+## How it works
+
+A small background service (LaunchAgent, zsh, no dependencies):
+
+1. Every 30 s it checks whether any app is playing audio **to the D3V**
+   (Music, browser, DAW …). It reads the CoreAudio power assertions from
+   `pmset -g assertions`, which name the playing process and the output device.
+2. After playback stops, it plays an **inaudible tone** (30 Hz sine at
+   −70 dBFS) for the configured time. The D3V treat this as an input signal and
+   stay awake. Its own tone is not counted as playback.
+3. After that time it stops. 5 minutes later the D3V go to standby by
+   themselves.
+
+Starting the service (i.e. logging in) counts as playback. If the default
+output is another device (e.g. headphones), the service does nothing.
+
+## Requirements
+
+- macOS (tested on 15.6 with D3V firmware 1.7, connected via USB-C)
+- D3V auto-standby **on** (see below)
+
+## Install
+
+```zsh
+git clone https://github.com/dharmafrequencies/d3v-keepalive.git
+cd d3v-keepalive
+./install.sh                 # 2 hours
+./install.sh --hours 3       # other time
+```
+
+Options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--hours N` | `2` | stay awake N hours after the last playback |
+| `--device NAME` | `ADAM Audio D3V` | output device name (part of it), as shown in Audio MIDI Setup |
+| `--level DBFS` | `-70` | level of the keep-alive tone |
+
+Run `install.sh` again to change settings. Log:
+`~/Library/Logs/d3v-keepalive.log` (one line per state change).
+
+Uninstall: `./uninstall.sh`
+
+## Turning D3V auto-standby on/off
+
+1. Hold the volume knob for 2 s → standby (LED off).
+2. With the LED off, hold the knob for 8 s.
+3. LED flashes **5× green** = auto-standby on, **5× red** = off.
+
+## Notes
+
+- While the keep-alive tone plays, macOS does not go to *idle* system sleep
+  (like with any audio playback). The display still sleeps; manual sleep works.
+- If the D3V do not stay awake, try a higher level, e.g. `--level -60`.
+- Other monitors with a signal-based auto-standby may work too: use
+  `--device` with their name. Feedback welcome.
+- A firmware update may change the behaviour of the monitors.
+
+---
+
+## Deutsch (Kurzfassung)
+
+Hält ADAM Audio D3V nach der letzten Wiedergabe **2 Stunden** wach (einstellbar),
+statt nach 5 Minuten in Standby zu gehen (seit Firmware 1.7). Dazu spielt ein
+Hintergrunddienst einen unhörbaren Ton (30 Hz, −70 dBFS), solange die letzte
+Wiedergabe weniger als die eingestellte Zeit zurückliegt.
+
+```zsh
+./install.sh --hours 2       # installieren / Einstellungen ändern
+./uninstall.sh               # entfernen
+```
+
+Auto-Standby der D3V muss eingeschaltet sein (Knopf 2 s → Standby, dann 8 s
+halten: 5× grün = an). Protokoll: `~/Library/Logs/d3v-keepalive.log`.
+
+## License
+
+MIT
