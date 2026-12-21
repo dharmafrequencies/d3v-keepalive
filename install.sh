@@ -5,7 +5,7 @@ set -e
 
 HOURS=2
 DEVICE="ADAM Audio D3V"
-LEVEL=-70
+LEVEL=-50
 
 usage() {
   print "usage: $0 [--hours N] [--device NAME] [--level DBFS]"
@@ -34,6 +34,11 @@ DOMAIN="gui/$(id -u)"
 # stop running instances (also an earlier manual install named local.d3v-keepalive)
 for l in $LABEL local.d3v-keepalive; do
   launchctl bootout "$DOMAIN/$l" 2>/dev/null || true
+done
+# bootout returns before the job is gone; wait (max 30 s) or bootstrap fails
+for i in {1..30}; do
+  launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || break
+  sleep 1
 done
 rm -f "$HOME/Library/LaunchAgents/local.d3v-keepalive.plist"
 

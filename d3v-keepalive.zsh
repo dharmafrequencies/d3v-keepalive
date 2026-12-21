@@ -1,6 +1,6 @@
 #!/bin/zsh
 # d3v-keepalive: keeps ADAM Audio D3V monitors awake for IDLE_HOURS after the
-# last playback by playing an inaudible tone (30 Hz, -70 dBFS). Afterwards the
+# last playback by playing an inaudible tone (30 Hz, -50 dBFS by default). Afterwards the
 # monitors' own auto-standby (5 min, firmware 1.7) takes over as usual.
 #
 # "Audio is playing" is detected via coreaudiod power assertions
@@ -99,5 +99,5 @@ while :; do
       stop_player
     fi
   fi
-  sleep $INTERVAL
+  sleep $INTERVAL & wait $!      # interruptible: TERM is handled at once
 done

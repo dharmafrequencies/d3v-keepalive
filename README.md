@@ -22,7 +22,7 @@ A small background service (LaunchAgent, zsh, no dependencies):
    (Music, browser, DAW …). It reads the CoreAudio power assertions from
    `pmset -g assertions`, which name the playing process and the output device.
 2. After playback stops, it plays an **inaudible tone** (30 Hz sine at
-   −70 dBFS) for the configured time. The D3V treat this as an input signal and
+   −50 dBFS) for the configured time. The D3V treat this as an input signal and
    stay awake. Its own tone is not counted as playback.
 3. After that time it stops. 5 minutes later the D3V go to standby by
    themselves.
@@ -50,7 +50,7 @@ Options:
 |---|---|---|
 | `--hours N` | `2` | stay awake N hours after the last playback |
 | `--device NAME` | `ADAM Audio D3V` | output device name (part of it), as shown in Audio MIDI Setup |
-| `--level DBFS` | `-70` | level of the keep-alive tone |
+| `--level DBFS` | `-50` | level of the keep-alive tone |
 
 Run `install.sh` again to change settings. Log:
 `~/Library/Logs/d3v-keepalive.log` (one line per state change).
@@ -67,7 +67,9 @@ Uninstall: `./uninstall.sh`
 
 - While the keep-alive tone plays, macOS does not go to *idle* system sleep
   (like with any audio playback). The display still sleeps; manual sleep works.
-- If the D3V do not stay awake, try a higher level, e.g. `--level -60`.
+- Level: −50 dBFS keeps the D3V awake (tested 19 min); −70 dBFS is too quiet.
+  At 30 Hz the tone stays inaudible on the D3V. If your monitors still go to
+  standby, try `--level -40`.
 - Other monitors with a signal-based auto-standby may work too: use
   `--device` with their name. Feedback welcome.
 - A firmware update may change the behaviour of the monitors.
@@ -78,7 +80,7 @@ Uninstall: `./uninstall.sh`
 
 Hält ADAM Audio D3V nach der letzten Wiedergabe **2 Stunden** wach (einstellbar),
 statt nach 5 Minuten in Standby zu gehen (seit Firmware 1.7). Dazu spielt ein
-Hintergrunddienst einen unhörbaren Ton (30 Hz, −70 dBFS), solange die letzte
+Hintergrunddienst einen unhörbaren Ton (30 Hz, −50 dBFS), solange die letzte
 Wiedergabe weniger als die eingestellte Zeit zurückliegt.
 
 ```zsh
