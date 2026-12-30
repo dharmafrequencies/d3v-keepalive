@@ -5,16 +5,19 @@
 #
 # "Audio is playing" is detected via coreaudiod power assertions
 # (pmset -g assertions) with "audio-out" on DEVICE. The keep-alive tone itself
-# (afplay + tone.wav) does not count. Starting the service (login) counts as
+# (play-tone.js + tone.wav) does not count, nor do IGNORE_APPS: they may hold the
+# output open for hours without sending any sound. Starting the service (login) counts as
 # playback.
 #
 # Settings (environment, set by install.sh in the LaunchAgent plist):
 #   IDLE_HOURS  hours to stay awake after the last playback   (default 2)
 #   DEVICE      CoreAudio output device name (substring)      (default "ADAM Audio D3V")
-#   D3V_DIR     folder with tone.wav                          (default ~/Library/Application Support/d3v-keepalive)
+#   IGNORE_APPS apps that do not count as playback, comma-separated (default "Windows App")
+#   D3V_DIR     folder with tone.wav and play-tone.js                          (default ~/Library/Application Support/d3v-keepalive)
 
 IDLE_HOURS=${IDLE_HOURS:-2}
 DEVICE=${DEVICE:-"ADAM Audio D3V"}
+IGNORE_APPS=${IGNORE_APPS-"Windows App"}   # may be empty
 DIR=${D3V_DIR:-"$HOME/Library/Application Support/d3v-keepalive"}
 TONE="$DIR/tone.wav"
 LOG="$HOME/Library/Logs/d3v-keepalive.log"
@@ -24,6 +27,7 @@ export LC_ALL=C
 idle_secs=$(( IDLE_HOURS * 3600 ))
 last_active=$(date +%s)           # service start (login) counts as playback
 player=""
+playing=""                        # name of the app found by other_audio
 
 log() { print -r -- "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
 
@@ -39,35 +43,44 @@ device_pids() {
 }
 
 other_audio() {
-  local p args
+  local p args app
   for p in $(device_pids); do
     args=$(ps -o args= -p "$p" 2>/dev/null)
-    [[ "$args" == *afplay*"$TONE"* ]] && continue
+    [[ "$args" == *"$TONE"* ]] && continue
+    app=$(ps -o comm= -p "$p" 2>/dev/null); app=${app:t}
+    [[ -n "$app" ]] && (( ${${(s:,:)IGNORE_APPS}[(Ie)$app]} )) && continue
+    playing=${app:-pid $p}
     return 0
   done
   return 1
-}
-
-device_is_default() {
-  system_profiler SPAudioDataType 2>/dev/null | awk -v dev="$DEVICE" '
-    /^        [^ ].*:$/ { cur = $0 }
-    /Default Output Device: Yes/ && index(cur, dev) { found = 1 }
-    END { exit !found }'
 }
 
 player_running() { [[ -n "$player" ]] && kill -0 "$player" 2>/dev/null }
 
 start_player() {
   player_running && return
-  device_is_default || return     # output is not the D3V -> do nothing
-  ( while :; do afplay "$TONE" || sleep 5; done ) &
+  # play-tone.js always plays on DEVICE, so the tone stays there when the default
+  # output changes. One run per minute: it finds DEVICE again after replugging,
+  # and the short gap lets the Mac go to sleep.
+  ( failed=0
+    while :; do
+      if osascript -l JavaScript "$DIR/play-tone.js" "$DEVICE" "$TONE" >/dev/null 2>&1; then
+        (( failed )) && log "$DEVICE available again"
+        failed=0
+      else
+        rc=$?
+        (( failed )) || log "tone cannot play on $DEVICE (exit $rc, 2 = not connected), retrying"
+        failed=1
+        sleep $INTERVAL
+      fi
+    done ) &
   player=$!
   log "keep-alive started (pid $player)"
 }
 
 stop_player() {
   player_running || { player=""; return }
-  pkill -P "$player" 2>/dev/null; kill "$player" 2>/dev/null
+  kill "$player" $(pgrep -P "$player") 2>/dev/null
   wait "$player" 2>/dev/null
   log "keep-alive stopped"
   player=""
@@ -86,7 +99,7 @@ while :; do
   now=$(date +%s)
   if other_audio; then
     last_active=$now
-    (( was_active )) || log "audio on $DEVICE detected"
+    (( was_active )) || log "audio on $DEVICE detected ($playing)"
     was_active=1
     stop_player                   # music keeps the monitors awake by itself
   else
