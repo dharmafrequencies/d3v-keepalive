@@ -27,8 +27,11 @@ A small background service (LaunchAgent, zsh, no dependencies):
 3. After that time it stops. 5 minutes later the D3V go to standby by
    themselves.
 
-Starting the service (i.e. logging in) counts as playback. If the default
-output is another device (e.g. headphones), the service does nothing.
+Starting the service (i.e. logging in) counts as playback. The tone always
+plays on the D3V, even if another device (e.g. headphones) is the default
+output. So the D3V are still on when you switch back within the configured
+time. Playback on other devices does not extend the time. If the D3V are not
+connected, nothing is played.
 
 ## Requirements
 
@@ -50,7 +53,8 @@ Options:
 |---|---|---|
 | `--hours N` | `2` | stay awake N hours after the last playback |
 | `--device NAME` | `ADAM Audio D3V` | output device name (part of it), as shown in Audio MIDI Setup |
-| `--level DBFS` | `-50` | level of the keep-alive tone |
+| `--level DBFS` | `-50` | level of the keep-alive tone, must be negative |
+| `--ignore APPS` | `Windows App` | apps that do not count as playback, comma-separated |
 
 Run `install.sh` again to change settings. Log:
 `~/Library/Logs/d3v-keepalive.log` (one line per state change).
@@ -65,8 +69,14 @@ Uninstall: `./uninstall.sh`
 
 ## Notes
 
-- While the keep-alive tone plays, macOS does not go to *idle* system sleep
-  (like with any audio playback). The display still sleeps; manual sleep works.
+- Some apps keep the output open without sending any sound. "Windows App"
+  (Remote Desktop) does this for as long as it is connected, so it does not
+  count as playback: the tone plays alongside it, and its sound does not extend
+  the time. If the monitors go to standby too early, look for the app name in
+  the last `audio on … detected (APP)` line of the log and add it, e.g.
+  `--ignore "Windows App,Other App"`.
+- The service does not keep the Mac awake on purpose. If the Mac goes to sleep,
+  the tone stops and the monitors may go to standby before the time is over.
 - Level: −50 dBFS keeps the D3V awake (tested 19 min); −70 dBFS is too quiet.
   At 30 Hz the tone stays inaudible on the D3V. If your monitors still go to
   standby, try `--level -40`.
@@ -81,7 +91,10 @@ Uninstall: `./uninstall.sh`
 Hält ADAM Audio D3V nach der letzten Wiedergabe **2 Stunden** wach (einstellbar),
 statt nach 5 Minuten in Standby zu gehen (seit Firmware 1.7). Dazu spielt ein
 Hintergrunddienst einen unhörbaren Ton (30 Hz, −50 dBFS), solange die letzte
-Wiedergabe weniger als die eingestellte Zeit zurückliegt.
+Wiedergabe weniger als die eingestellte Zeit zurückliegt. Der Ton
+läuft immer auf den D3V, auch wenn du zwischendurch auf Kopfhörer umschaltest.
+Die „Windows App“ (Remote Desktop) hält den Ausgang auch ohne Ton
+offen und zählt deshalb nicht als Wiedergabe (weitere Apps: `--ignore`).
 
 ```zsh
 ./install.sh --hours 2       # installieren / Einstellungen ändern
